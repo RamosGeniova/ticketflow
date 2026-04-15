@@ -9,6 +9,7 @@ export interface Pipeline {
   name: string;
   description?: string;
   stages: PipelineStage[];
+  ownerId: string;
   createdAt: number;
 }
 
@@ -20,8 +21,9 @@ export interface Ticket {
   stageId: string;
   title: string;
   description?: string;
-  dueDate?: string; // ISO
+  dueDate?: string;
   category?: string;
   priority: Priority;
+  ownerId: string;
   createdAt: number;
 }

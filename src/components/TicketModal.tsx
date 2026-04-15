@@ -1,93 +1,104 @@
 import { useState } from "react";
 import type { Priority, Ticket } from "../types";
+import Modal from "./ui/Modal";
+import Button from "./ui/Button";
+import { Input, Label, Select, Textarea } from "./ui/Input";
 
 interface Props {
+  open: boolean;
   stageId: string;
   stages: { id: string; name: string }[];
   onClose: () => void;
-  onSubmit: (data: Omit<Ticket, "id" | "pipelineId" | "createdAt">) => void;
+  onSubmit: (data: Omit<Ticket, "id" | "pipelineId" | "createdAt" | "ownerId">) => Promise<void>;
 }
 
 const CATEGORIES = ["Bug", "Feature", "Tarea", "Soporte", "Mejora"];
 
-export default function TicketModal({ stageId, stages, onClose, onSubmit }: Props) {
+export default function TicketModal({ open, stageId, stages, onClose, onSubmit }: Props) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [priority, setPriority] = useState<Priority>("medium");
   const [selectedStage, setSelectedStage] = useState(stageId);
+  const [saving, setSaving] = useState(false);
 
-  const submit = (e: React.FormEvent) => {
+  const reset = () => {
+    setTitle(""); setDescription(""); setDueDate("");
+    setCategory(CATEGORIES[0]); setPriority("medium"); setSelectedStage(stageId);
+  };
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    onSubmit({
-      title: title.trim(),
-      description: description.trim(),
-      dueDate: dueDate || undefined,
-      category,
-      priority,
-      stageId: selectedStage,
-    });
+    setSaving(true);
+    try {
+      await onSubmit({
+        title: title.trim(),
+        description: description.trim(),
+        dueDate: dueDate || undefined,
+        category, priority,
+        stageId: selectedStage,
+      });
+      reset();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50" onClick={onClose}>
-      <form
-        onSubmit={submit}
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md"
-      >
-        <h2 className="text-xl font-bold mb-4">Nuevo ticket</h2>
+    <Modal
+      open={open}
+      onClose={() => { reset(); onClose(); }}
+      title="Nuevo ticket"
+      footer={
+        <>
+          <Button variant="secondary" onClick={() => { reset(); onClose(); }}>Cancelar</Button>
+          <Button onClick={submit} disabled={saving}>{saving ? "Creando…" : "Crear ticket"}</Button>
+        </>
+      }
+    >
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <Label>Título</Label>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Breve y claro" required autoFocus />
+        </div>
+        <div>
+          <Label>Descripción</Label>
+          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="Detalles, contexto, criterios…" />
+        </div>
 
-        <label className="block text-sm font-medium mb-1">Título</label>
-        <input value={title} onChange={(e) => setTitle(e.target.value)}
-               className="w-full border rounded px-3 py-2 mb-3" required />
-
-        <label className="block text-sm font-medium mb-1">Descripción</label>
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)}
-                  className="w-full border rounded px-3 py-2 mb-3" rows={3} />
-
-        <div className="grid grid-cols-2 gap-3 mb-3">
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium mb-1">Fecha límite</label>
-            <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)}
-                   className="w-full border rounded px-3 py-2" />
+            <Label>Fecha límite</Label>
+            <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Categoría</label>
-            <select value={category} onChange={(e) => setCategory(e.target.value)}
-                    className="w-full border rounded px-3 py-2">
+            <Label>Categoría</Label>
+            <Select value={category} onChange={(e: any) => setCategory(e.target.value)}>
               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
+            </Select>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 mb-3">
+        <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium mb-1">Prioridad</label>
-            <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}
-                    className="w-full border rounded px-3 py-2">
+            <Label>Prioridad</Label>
+            <Select value={priority} onChange={(e: any) => setPriority(e.target.value as Priority)}>
               <option value="low">Baja</option>
               <option value="medium">Media</option>
               <option value="high">Alta</option>
               <option value="urgent">Urgente</option>
-            </select>
+            </Select>
           </div>
           <div>
-            <label className="block text-sm font-medium mb-1">Estado</label>
-            <select value={selectedStage} onChange={(e) => setSelectedStage(e.target.value)}
-                    className="w-full border rounded px-3 py-2">
+            <Label>Columna</Label>
+            <Select value={selectedStage} onChange={(e: any) => setSelectedStage(e.target.value)}>
               {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            </Select>
           </div>
         </div>
-
-        <div className="flex justify-end gap-2 mt-4">
-          <button type="button" onClick={onClose} className="px-4 py-2 rounded border">Cancelar</button>
-          <button type="submit" className="px-4 py-2 rounded bg-indigo-600 text-white">Crear</button>
-        </div>
       </form>
-    </div>
+    </Modal>
   );
 }
